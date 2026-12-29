@@ -1,0 +1,30 @@
+I|Resistance|6 Ω and 3 Ω in parallel give|9 Ω|4.5 Ω|2 Ω|18 Ω|C|Product over sum: 6×3/(6+3) = 2 Ω.
+I|Maximum power|A source has Vth 20 V and Rth 5 Ω. Maximum load power is|20 W|40 W|80 W|10 W|A|Vth²/4Rth = 400/20 = 20 W.
+I|Capacitors|Energy in 100 µF at 200 V|1 J|2 J|4 J|0.02 J|B|½CV² = 0.5×100e-6×40000 = 2 J.
+I|Inductor|Energy in 2 H carrying 3 A|3 J|6 J|18 J|9 J|D|½LI² = 0.5×2×9 = 9 J.
+I|Series circuits|12 V across 2 Ω and 4 Ω in series. Voltage on 4 Ω|4 V|6 V|8 V|12 V|C|Voltage divider: 12×4/6 = 8 V.
+II|Load factor|Average demand 40 MW, maximum 50 MW. Load factor|0.8|1.25|0.5|0.4|A|Average/maximum = 40/50 = 0.8.
+II|Energy|A 2 kW heater runs 3 hours. Units used|1.5|6|5|600|B|1 unit = 1 kWh, so 2×3 = 6.
+II|Power triangle|8 kW and 6 kVAR give apparent power|14 kVA|2 kVA|48 kVA|10 kVA|D|S = √(8²+6²) = 10 kVA.
+II|Ferranti effect|Ferranti effect appears mainly in|Short loaded lines|Long lightly loaded lines|DC service mains|Heavily loaded feeders|B|Line charging current raises the receiving end voltage above the sending end.
+II|Corona|Corona loss can be reduced by|Larger conductor diameter|Closer spacing|Thinner conductors|Higher voltage|A|A larger diameter lowers the surface electric field.
+III|Shunt|1 mA, 100 Ω meter to read 100 mA. Shunt is about|100 Ω|10 Ω|1.01 Ω|0.1 Ω|C|Rm/(m−1) = 100/99 = 1.01 Ω.
+III|Megger|A megger measures|Insulation resistance|Earth current|Frequency|Power factor|A|It applies a high DC voltage and reads very high resistance.
+III|Bridges|Schering bridge measures|Low resistance|Frequency only|Mutual inductance|Capacitance and dielectric loss|D|Schering is the standard bridge for capacitance and loss angle.
+III|MI instruments|MI instruments can measure|DC only|AC and DC|AC only|Neither|B|Torque depends on I², so direction of current does not matter.
+III|Illumination|100 cd source, 2 m directly above a point. Illuminance|50 lux|100 lux|25 lux|200 lux|C|E = I/d² = 100/4 = 25 lux.
+IV|Induction motor|4 pole, 50 Hz motor at 1440 rpm. Slip|2%|4%|6%|5%|B|Ns = 120×50/4 = 1500. s = 60/1500 = 4%.
+IV|Transformer|230 V, 1000:100 turns. Ideal secondary voltage|2300 V|230 V|2.3 V|23 V|D|V2 = V1×N2/N1 = 23 V.
+IV|Transformer efficiency|Efficiency is maximum when|Copper loss equals iron loss|Copper loss is zero|Iron loss is zero|Load is zero|A|Differentiating efficiency with load gives Cu loss = iron loss.
+IV|DC motor|A DC series motor must not be started|With load|With a starter|Without load|On rated voltage|C|At no load flux is tiny, so speed rises dangerously.
+IV|Alternator|Frequency of a 6 pole alternator at 1000 rpm|60 Hz|50 Hz|100 Hz|25 Hz|B|f = PN/120 = 6×1000/120 = 50 Hz.
+V|Rectifier|Ripple factor of a full wave rectifier|1.21|0.82|0.48|0.21|C|Without filter it is 0.48; half wave is 1.21.
+V|Number systems|Binary 1011 in decimal|11|13|9|7|A|8+0+2+1 = 11.
+V|Logic gates|Which is a universal gate?|AND|OR|XOR|NAND|D|Any logic function can be built from NAND alone.
+V|Op-amp|Rf 100 kΩ, R1 10 kΩ, inverting. Gain|11|−10|10|−11|B|A = −Rf/R1 = −10.
+V|Complements|2's complement of 0101|1010|1011|0110|1101|B|Invert to 1010, then add 1.
+VI|SCR|After an SCR latches, removing the gate pulse|Turns it off|Halves current|Keeps it on|Reverses it|C|It turns off only when anode current falls below holding current.
+VI|Chopper|Buck chopper, 200 V input, duty 0.4. Output|80 V|120 V|333 V|500 V|A|Vo = D×Vs = 80 V.
+VI|Devices|Which is bidirectional?|SCR|TRIAC|Power diode|MOSFET|B|A TRIAC conducts in both directions.
+VI|Microprocessor|The 8085 address bus is|8 bit|20 bit|16 bit|32 bit|C|16 address lines reach 64 KB.
+VI|Control|Which action removes steady state error?|Proportional|Derivative|ON-OFF|Integral|D|The integrator keeps acting while any error remains.

@@ -1,0 +1,45 @@
+I|Ohm's law|V=IR
+I|Resistance|R=\rho l/A
+I|Temperature effect|R_t=R_0(1+\alpha t)
+I|Maximum power (R_L = R_th)|P_{max}=V_{th}^2/4R_{th}
+I|Capacitor|Q=CV,\ W=\tfrac12CV^2
+I|RC time constant|\tau=RC
+I|Magnetic circuit|\Phi=NI/S,\ S=l/\mu A
+I|Induced EMF|e=-N\,d\Phi/dt
+I|Inductor energy|W=\tfrac12LI^2
+I|Magnet pull|F=B^2A/2\mu_0
+II|Single phase power|P=VI\cos\phi,\ Q=VI\sin\phi
+II|Three phase power|P=\sqrt3V_LI_L\cos\phi
+II|Capacitor kVAR for pf correction|Q_c=P(\tan\phi_1-\tan\phi_2)
+II|Load and demand factor|LF=P_{avg}/P_{max},\ DF=P_{max}/P_{connected}
+II|Diversity factor|\sum P_{max,i}/P_{max,system}
+II|Sag, level supports|S=wL^2/8T
+II|String efficiency|\eta=V_{string}/(n\,V_{disc\,near\,line})
+II|Voltage regulation|(V_{S}-V_{R})/V_{R}\ \text{(short line)}
+II|Faraday's electrolysis|m=ZIt
+III|Ammeter shunt|R_{sh}=R_m/(m-1)
+III|Voltmeter multiplier|R_{se}=R_m(m-1)
+III|Wheatstone balance|P/Q=R/S
+III|Energy meter constant|K=\text{revolutions}/kWh
+III|Illumination, inverse square|E=I\cos\theta/d^2
+III|Lumen method|N=EA/(\Phi\cdot UF\cdot MF)
+IV|DC generator EMF|E=P\Phi ZN/60A
+IV|DC motor|V=E_b+I_aR_a
+IV|Motor torque|T=0.159\,\Phi ZI_aP/A
+IV|Transformer EMF|E=4.44fN\Phi_m
+IV|Turns ratio|V_1/V_2=N_1/N_2=I_2/I_1
+IV|Synchronous speed|N_s=120f/P
+IV|Slip and rotor frequency|s=(N_s-N)/N_s,\ f_r=sf
+IV|Rotor power split|P_2:P_{cu}:P_m=1:s:(1-s)
+V|Half wave rectifier|V_{dc}=V_m/\pi,\ \gamma=1.21,\ \eta=40.6\%
+V|Full wave rectifier|V_{dc}=2V_m/\pi,\ \gamma=0.48,\ \eta=81.2\%
+V|Inverting amplifier|A=-R_f/R_1
+V|Non-inverting amplifier|A=1+R_f/R_1
+V|RC phase shift oscillator|f=1/2\pi RC\sqrt6
+V|555 astable|f=1.44/((R_A+2R_B)C)
+V|Transistor gains|\beta=\alpha/(1-\alpha)
+VI|Single phase full converter, continuous current|V_o=(2V_m/\pi)\cos\alpha
+VI|Buck chopper|V_o=DV_s
+VI|Boost chopper|V_o=V_s/(1-D)
+VI|Buck-boost (magnitude)|V_o=DV_s/(1-D)
+VI|PID controller|u=K_pe+K_i\int e\,dt+K_d\,de/dt
