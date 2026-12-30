@@ -96,14 +96,15 @@ def ai(prompt, as_json=False, search=False):
                     except (AttributeError, TypeError, IndexError): pass
                     return r.text + ("\n\n**Sources**\n" + "\n".join(links[:6]) if links else "")
                 except Exception as e:
-                    if "404" not in str(e): raise
+                    if not any(c in str(e) for c in ("404", "429", "500", "503")): raise
                     last = e
+                    if "404" not in str(e): time.sleep(3)  # busy or rate limited: pause, then try another model
                 if not listed:  # ask Google which models this key can use
                     listed = True
                     found = [m.name.split("/")[-1] for m in client.models.list() if "generateContent" in (m.supported_actions or [])]
                     found = [n for n in found if n.startswith("gemini") and "flash" in n and not any(w in n for w in ("image", "tts", "live", "audio"))]
                     names += sorted(sorted(found, reverse=True), key=lambda n: "lite" not in n)[:5]
-            st.error(f"No usable Gemini model for this key: {last}")
+            st.error(f"Gemini is busy or over its free limit. Try again in a few minutes. Details: {last}")
     except Exception as e:
         st.error(f"Gemini request failed: {e}")
 
@@ -111,7 +112,7 @@ EXAM = "You are a tutor for the Kerala PSC KSEB Sub Engineer Electrical exam. Be
 today_s = str(date.today())
 
 def gen(topics, level):
-    raw = ai(EXAM + f"Write one {level} multiple choice question for each of these topics: {topics}. Return a JSON list of objects with keys topic (copied exactly), question, options (4 strings), answer (A, B, C or D), solution.", True)
+    raw = ai(EXAM + f"Write one {level} multiple choice question for each entry in this list of topics (a repeated topic needs a different question each time): {topics}. Return a JSON list of objects with keys topic (copied exactly), question, options (4 strings), answer (A, B, C or D), solution.", True)
     if not raw: return []
     try:
         return [[TOPICS[x["topic"]], x["topic"].split(": ", 1)[1], x["question"], *x["options"], x["answer"], x["solution"], level] for x in json.loads(raw) if x["topic"] in TOPICS and len(x["options"]) == 4 and x["answer"] in list("ABCD")]
@@ -285,13 +286,18 @@ elif page == "Mock exam":
         mins = st.number_input("Minutes (practice setting)", 10, 180, int(n * 0.9))
         st.caption("Questions follow the module marks. 100 questions takes four Gemini requests.")
         if st.button("Start mock exam", type="primary"):
-            picks = [t for m in SYL for t in random.sample([t for t in TOPICS if TOPICS[t] == m], round(n * SYL[m][0] / 100))]
+            picks = []
+            for m in SYL:
+                pool, need = [t for t in TOPICS if TOPICS[t] == m], round(n * SYL[m][0] / 100)
+                while need > 0:  # reuse topics once every topic has been picked
+                    take = random.sample(pool, min(need, len(pool)))
+                    picks += take; need -= len(take)
             qs = []
             for i in range(0, len(picks), 25):
                 part = gen(picks[i:i + 25], level)
-                if not part: qs = []; break
+                if not part: break
                 qs += part
-            if qs: put("mock", {"run": int(time.time()), "level": level, "q": qs, "ans": {}, "start": time.time(), "mins": int(mins)}); st.rerun()
+            if qs: mins = max(10, round(mins * len(qs) / n)); put("mock", {"run": int(time.time()), "level": level, "q": qs, "ans": {}, "start": time.time(), "mins": int(mins)}); st.rerun()
         done_mocks = [(k, v) for k, v in tests if v.get("kind") == "mock"]
         if done_mocks:
             k, v = done_mocks[-1]
