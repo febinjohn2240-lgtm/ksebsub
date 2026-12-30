@@ -2,3 +2,5 @@ streamlit>=1.40
 sqlalchemy>=2
 psycopg2-binary
 google-genai
+fpdf2>=2.8
+uharfbuzz
