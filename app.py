@@ -79,10 +79,27 @@ def ai(prompt, as_json=False):
     try:
         from google import genai
         with st.spinner("Gemini is thinking..."):
-            client = genai.Client(api_key=secret("GEMINI_API_KEY"))  # keep a reference so it stays open
-            return client.models.generate_content(
-                model=secret("GEMINI_MODEL", "gemini-flash-lite-latest"), contents=prompt,
-                config={"response_mime_type": "application/json"} if as_json else None).text
+            client = genai.Client(api_key=secret("GEMINI_API_KEY"), http_options={"api_version": "v1beta"})
+            cfg = {"response_mime_type": "application/json"} if as_json else None
+            names = [st.session_state.get("model") or secret("GEMINI_MODEL", "gemini-flash-lite-latest")]
+            tried, listed, last = set(), False, None
+            while names:
+                name = names.pop(0)
+                if name in tried: continue
+                tried.add(name)
+                try:
+                    r = client.models.generate_content(model=name, contents=prompt, config=cfg)
+                    st.session_state.model = name
+                    return r.text
+                except Exception as e:
+                    if "404" not in str(e): raise
+                    last = e
+                if not listed:  # ask Google which models this key can use
+                    listed = True
+                    found = [m.name.split("/")[-1] for m in client.models.list() if "generateContent" in (m.supported_actions or [])]
+                    found = [n for n in found if n.startswith("gemini") and "flash" in n and not any(w in n for w in ("image", "tts", "live", "audio"))]
+                    names += sorted(sorted(found, reverse=True), key=lambda n: "lite" not in n)[:5]
+            st.error(f"No usable Gemini model for this key: {last}")
     except Exception as e:
         st.error(f"Gemini request failed: {e}")
 
