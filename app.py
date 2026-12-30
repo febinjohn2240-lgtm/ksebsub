@@ -1,4 +1,4 @@
-import calendar, csv, io, json, random, time
+import calendar, csv, io, json, random, re, time
 from datetime import date, timedelta, time as clock
 from pathlib import Path
 import pandas as pd
@@ -125,9 +125,34 @@ def paper(t, answers):
         if answers: out.append(f"   Your answer: {'did not know' if x['p'] == '?' else x['p']}   Correct: {q[7]}\n   {q[8]}")
     return "\n".join(out)
 
+def plain(s):
+    for _ in range(3):
+        s = re.sub(r"\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}", r"(\1)/(\2)", s)
+        s = re.sub(r"\\sqrt\{([^{}]*)\}", r"√(\1)", s)
+    words = dict(times="×", cdot="·", phi="φ", Phi="Φ", theta="θ", alpha="α", beta="β", gamma="γ", eta="η", rho="ρ", mu="μ", pi="π", omega="ω", Omega="Ω", tau="τ", Delta="Δ", sum="Σ", int="∫", approx="≈", le="≤", ge="≥", sqrt="√", propto="∝", infty="∞")
+    s = re.sub(r"\\([A-Za-z]+)", lambda m: words.get(m[1], "" if m[1] in ("left", "right", "text", "mathrm") else m[1]), s)
+    return re.sub(r"\$|\*\*|`|^#+ *", "", s, flags=re.M)
+
+@st.cache_data(show_spinner=False)
+def to_pdf(body):
+    from fpdf import FPDF
+    p = FPDF(); p.add_page()
+    p.add_font("main", "", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")
+    p.add_font("ml", "", "/usr/share/fonts/truetype/noto/NotoSansMalayalam-Regular.ttf")
+    p.set_font("main", size=11); p.set_fallback_fonts(["ml"]); p.set_text_shaping(True)
+    p.multi_cell(0, 6, plain(body), new_x="LMARGIN", new_y="NEXT")
+    return bytes(p.output())
+
+def dl(label, body, name, key=None):
+    try:
+        st.download_button(label + " (PDF)", to_pdf(body), name + ".pdf", "application/pdf", key=key)
+    except Exception as e:
+        st.warning(f"PDF could not be made ({e}). Text copy instead.")
+        st.download_button(label + " (text)", body, name + ".txt", key=key)
+
 def downloads(k, t):
-    st.download_button("⬇ Question paper", paper(t, False), f"paper-{k[2:]}.txt", key="p" + k)
-    st.download_button("⬇ My answers and solutions", paper(t, True), f"answers-{k[2:]}.txt", key="a" + k)
+    dl("⬇ Question paper", paper(t, False), f"paper-{k[2:]}", "p" + k)
+    dl("⬇ My answers and solutions", paper(t, True), f"answers-{k[2:]}", "a" + k)
 
 tests = sorted((k, v) for k, v in DB.items() if k.startswith("t:") and "items" in v)
 logs = [v for k, v in DB.items() if k.startswith("log:")]
@@ -227,7 +252,7 @@ elif page == "Syllabus":
                 r = ai(EXAM + f"Topic: {t}. Language: {lang}. {ask}")
                 if r: put(k, r)
             if DB.get(k):
-                st.markdown(DB[k]); st.download_button("⬇ Download", DB[k], f"{kind}-{lang}-{t[:40]}.txt".replace("/", "-").replace(":", ""), key="d" + kind)
+                st.markdown(DB[k]); dl("⬇ Download", DB[k], f"{kind}-{lang}-{t[:40]}".replace("/", "-").replace(":", ""), "d" + kind)
     st.subheader("🙋 Ask your doubt")
     doubt = st.text_area("Type in English or Malayalam")
     if st.button("Clear my doubt") and doubt.strip():
@@ -236,7 +261,7 @@ elif page == "Syllabus":
     mine = [v for k, v in sorted(DB.items(), reverse=True) if k.startswith("doubt:") and v["t"] == t]
     for x in mine:
         with st.expander(x["q"][:80]): st.markdown(x["a"])
-    if mine: st.download_button("⬇ Download my doubts", "\n\n".join(f"Q: {x['q']}\n{x['a']}" for x in mine), "doubts.txt")
+    if mine: dl("⬇ Download my doubts", "\n\n".join(f"Q: {x['q']}\n{x['a']}" for x in mine), "doubts")
 
 elif page == "Practice":
     st.title("🎯 Practice and tests")
