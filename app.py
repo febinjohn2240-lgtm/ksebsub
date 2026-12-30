@@ -48,7 +48,7 @@ with engine().connect() as c:
 Q = {q[2]: q for q in rows("questions.txt", 9)}
 for q in DB.get("bank", []): Q.setdefault(q[2], q if len(q) > 8 else q + ["No worked solution was imported for this question."])
 
-PAGES = ["Dashboard", "Syllabus", "Practice", "Formulas", "Backup"]
+PAGES = ["Dashboard", "Syllabus", "Practice", "Mock exam", "Formulas", "Backup"]
 if "page" not in st.session_state:
     st.session_state.page = DB.get("page") if DB.get("page") in PAGES else "Dashboard"
     st.session_state.mobile = DB.get("view") == "Mobile"
@@ -73,7 +73,7 @@ def start(ids):
 def go(ids):
     start(ids); st.session_state.page = "Practice"
 
-def ai(prompt, as_json=False):
+def ai(prompt, as_json=False, search=False):
     if not secret("GEMINI_API_KEY"):
         st.error("Add GEMINI_API_KEY in Streamlit Secrets."); return None
     try:
@@ -81,6 +81,7 @@ def ai(prompt, as_json=False):
         with st.spinner("Gemini is thinking..."):
             client = genai.Client(api_key=secret("GEMINI_API_KEY"), http_options={"api_version": "v1beta"})
             cfg = {"response_mime_type": "application/json"} if as_json else None
+            if search: cfg = {"tools": [{"google_search": {}}]}
             names = [st.session_state.get("model") or secret("GEMINI_MODEL", "gemini-flash-lite-latest")]
             tried, listed, last = set(), False, None
             while names:
@@ -90,7 +91,10 @@ def ai(prompt, as_json=False):
                 try:
                     r = client.models.generate_content(model=name, contents=prompt, config=cfg)
                     st.session_state.model = name
-                    return r.text
+                    links = []
+                    try: links = [f"- [{c.web.title}]({c.web.uri})" for c in r.candidates[0].grounding_metadata.grounding_chunks]
+                    except (AttributeError, TypeError, IndexError): pass
+                    return r.text + ("\n\n**Sources**\n" + "\n".join(links[:6]) if links else "")
                 except Exception as e:
                     if "404" not in str(e): raise
                     last = e
@@ -106,16 +110,25 @@ def ai(prompt, as_json=False):
 EXAM = "You are a tutor for the Kerala PSC KSEB Sub Engineer Electrical exam. Be exam oriented and accurate; say when unsure; never claim a question is from a past paper. "
 today_s = str(date.today())
 
-def make_test(topics, level):
+def gen(topics, level):
     raw = ai(EXAM + f"Write one {level} multiple choice question for each of these topics: {topics}. Return a JSON list of objects with keys topic (copied exactly), question, options (4 strings), answer (A, B, C or D), solution.", True)
-    if not raw: return
+    if not raw: return []
     try:
-        new = [[TOPICS[x["topic"]], x["topic"].split(": ", 1)[1], x["question"], *x["options"], x["answer"], x["solution"], level] for x in json.loads(raw) if x["topic"] in TOPICS and len(x["options"]) == 4 and x["answer"] in list("ABCD")]
+        return [[TOPICS[x["topic"]], x["topic"].split(": ", 1)[1], x["question"], *x["options"], x["answer"], x["solution"], level] for x in json.loads(raw) if x["topic"] in TOPICS and len(x["options"]) == 4 and x["answer"] in list("ABCD")]
     except (ValueError, KeyError, TypeError):
-        st.error("Gemini sent an unreadable reply. Try again."); return
-    if not new: st.error("No usable questions. Try again."); return
+        st.error("Gemini sent an unreadable reply. Try again."); return []
+
+def make_test(topics, level):
+    new = gen(topics, level)
+    if not new: return
     put("bank", DB.get("bank", []) + new)
     Q.update({q[2]: q for q in new}); start([q[2] for q in new]); st.rerun()
+
+PSC_URL = "https://www.keralapsc.gov.in/sub-engineer-electrical-kseb"
+
+def psc_check():
+    r = ai(f"Today is {date.today()}. Search for the latest Kerala PSC notification, exam date, syllabus or ranked list news for Sub Engineer (Electrical) in KSEB. Prefer keralapsc.gov.in. Give dates and category numbers. Do not confuse it with LSGD Sub Engineer or Assistant Engineer. If there is no new notification, say so plainly.", search=True)
+    if r: put("psc", {"d": str(date.today()), "text": r})
 
 def paper(t, answers):
     out = [f"KSEB practice test, {t['date']}, {t['level']}" + (f", score {t['score']}/{t['total']}" if answers else "")]
@@ -158,6 +171,13 @@ tests = sorted((k, v) for k, v in DB.items() if k.startswith("t:") and "items" i
 logs = [v for k, v in DB.items() if k.startswith("log:")]
 
 if page == "Dashboard":
+    last = DB.get("psc_tried")
+    if secret("GEMINI_API_KEY") and (DB.get("ver") != "4" or not last or (date.today() - date.fromisoformat(last)).days >= 7):
+        put("ver", "4"); put("psc_tried", today_s); psc_check()
+    with st.expander("📢 KSEB Sub Engineer notification", expanded=True):
+        if st.button("🔍 Find the notification now"): psc_check()
+        if DB.get("psc"): st.caption(f"AI web search on {DB['psc']['d']}. Confirm on the PSC site."); st.markdown(DB["psc"]["text"])
+        st.link_button("Open the official PSC page", PSC_URL)
     st.markdown("<div class='hero'>⚡ Febin's road to rank 1</div>", unsafe_allow_html=True)
     for c, (l, v) in zip(cols(4), [("Streak 🔥", streak), ("XP ⭐", sum(10 if a["ok"] else 2 for a in A)), ("Syllabus", f"{len(done)/len(TOPICS):.0%}"), ("Accuracy", f"{sum(a['ok'] for a in A)/len(A):.0%}" if A else "-")]):
         c.metric(l, v)
@@ -231,6 +251,77 @@ if page == "Dashboard":
     exam = date.fromisoformat(DB["exam"]) if DB.get("exam") else None
     new = st.date_input("Exam date, once PSC announces it", value=exam)
     if new and new != exam: put("exam", str(new))
+
+    st.subheader("📝 Mock exams and topic analysis")
+    mocks = [v for k, v in tests if v.get("kind") == "mock"]
+    if mocks:
+        st.dataframe(pd.DataFrame([{"Date": v["date"], "Level": v["level"], "Score": v["score"], "Out of": v["total"], "Correct": sum(x["p"] == x["q"][7] for x in v["items"]), "Skipped": sum(x["p"] == "?" for x in v["items"])} for v in mocks]))
+    else: st.info("No mock exams yet.")
+    stat = {}
+    for k, v in tests:
+        for x in v["items"]: stat.setdefault(f"{x['q'][0]}: {x['q'][1]}", []).append(x["p"] == x["q"][7])
+    if stat:
+        acc = {t: round(100 * sum(v) / len(v)) for t, v in stat.items()}
+        st.bar_chart(pd.Series(acc, name="Accuracy %").sort_values(), horizontal=True, color="#0f766e")
+        for c, (title, names) in zip(cols(2), [("✅ Doing OK (70% or more)", [t for t in acc if acc[t] >= 70]), ("❗ Not OK yet", [t for t in acc if acc[t] < 70])]):
+            c.write(f"**{title}**"); c.write("\n".join(f"- {t} ({len(stat[t])} asked)" for t in names) or "None yet")
+        if st.button("🤖 What should I do properly? (AI graph and forecast)"):
+            r = ai(EXAM + f"My topic accuracy (percent, number asked): { {t: (acc[t], len(stat[t])) for t in acc} }. Syllabus module marks: { {m: SYL[m][0] for m in SYL} }. Topics: {list(TOPICS)}. Return JSON with keys topics (list of 10 objects: topic, priority 1-100, reason) and forecast (short text on likely exam focus areas and my readiness, clearly an estimate, not a prediction of actual questions).", True)
+            if r:
+                try:
+                    d = json.loads(r); put("priority", {"topics": [{"topic": str(x["topic"]), "priority": int(x["priority"]), "reason": str(x["reason"])} for x in d["topics"]], "forecast": str(d["forecast"])})
+                except (ValueError, KeyError, TypeError): st.error("Gemini sent an unreadable reply. Try again.")
+    if DB.get("priority"):
+        pr = pd.DataFrame(DB["priority"]["topics"]).set_index("topic")
+        st.write("**Study these properly**"); st.bar_chart(pr["priority"], horizontal=True, color="#dc2626"); st.dataframe(pr)
+        st.info("Forecast (AI estimate): " + DB["priority"]["forecast"])
+
+elif page == "Mock exam":
+    st.title("📝 Mock exam, OMR style")
+    M = DB.get("mock")
+    if not M:
+        level = st.radio("Difficulty", ["Easy", "Medium", "Hard", "Max difficulty"], horizontal=True)
+        n = st.selectbox("Questions", [25, 50, 100])
+        mins = st.number_input("Minutes (practice setting)", 10, 180, int(n * 0.9))
+        st.caption("Questions follow the module marks. 100 questions takes four Gemini requests.")
+        if st.button("Start mock exam", type="primary"):
+            picks = [t for m in SYL for t in random.sample([t for t in TOPICS if TOPICS[t] == m], round(n * SYL[m][0] / 100))]
+            qs = []
+            for i in range(0, len(picks), 25):
+                part = gen(picks[i:i + 25], level)
+                if not part: qs = []; break
+                qs += part
+            if qs: put("mock", {"run": int(time.time()), "level": level, "q": qs, "ans": {}, "start": time.time(), "mins": int(mins)}); st.rerun()
+        done_mocks = [(k, v) for k, v in tests if v.get("kind") == "mock"]
+        if done_mocks:
+            k, v = done_mocks[-1]
+            st.success(f"Last mock: {v['score']} of {v['total']}. Full analysis is on the Dashboard."); downloads(k, v)
+    else:
+        end = M["start"] + M["mins"] * 60
+        @st.fragment(run_every="1s")
+        def countdown():
+            left = max(0, int(end - time.time()))
+            st.metric("Time left", f"{left // 60:02d}:{left % 60:02d}")
+        countdown()
+        qs, ans = M["q"], M["ans"]
+        st.write("".join("⚫" if str(i) in ans else "⚪" for i in range(len(qs))))
+        st.caption(f"{len(ans)} of {len(qs)} bubbled. Like real OMR, a bubble can be changed here but not cleared.")
+        pg = st.selectbox("Sheet", list(range((len(qs) + 24) // 25)), format_func=lambda p: f"Questions {p*25+1} to {min(len(qs), p*25+25)}")
+        for i in range(pg * 25, min(len(qs), pg * 25 + 25)):
+            q = qs[i]
+            st.markdown(f"**{i+1}. {q[2]}**  \n" + "  \n".join(f"({l}) {o}" for l, o in zip("ABCD", q[3:7])))
+            have = ans.get(str(i))
+            v = st.radio(f"Q{i+1}", list("ABCD"), index="ABCD".index(have) if have else None, horizontal=True, key=f"m{M['run']}_{i}", label_visibility="collapsed", disabled=time.time() > end)
+            if v and v != have and time.time() <= end: ans[str(i)] = v; put("mock", M)
+        sure = st.checkbox("I have finished. Submit my sheet.")
+        if st.button("Submit OMR", type="primary", disabled=not sure):
+            items = [{"q": q, "p": ans.get(str(i), "?")} for i, q in enumerate(qs)]
+            right = sum(x["p"] == x["q"][7] for x in items); wrong = sum(x["p"] not in ("?", x["q"][7]) for x in items)
+            put(f"t:{M['run']}", {"kind": "mock", "date": today_s, "level": M["level"], "score": round(right - wrong / 3, 2), "total": len(qs), "items": items})
+            now = time.time()
+            for i, x in enumerate(items):
+                put(f"a:{now + i / 1000}", {"q": x["q"][2], "m": x["q"][0], "ok": x["p"] == x["q"][7], "d": today_s, "t": now})
+            put("bank", DB.get("bank", []) + qs); put("mock", None); st.rerun()
 
 elif page == "Syllabus":
     st.title("📚 Syllabus")
