@@ -82,8 +82,8 @@ def ai(prompt, as_json=False, search=False):
             client = genai.Client(api_key=secret("GEMINI_API_KEY"), http_options={"api_version": "v1beta"})
             cfg = {"response_mime_type": "application/json"} if as_json else None
             if search: cfg = {"tools": [{"google_search": {}}]}
-            names = [st.session_state.get("model") or secret("GEMINI_MODEL", "gemini-flash-lite-latest")]
-            tried, listed, last = set(), False, None
+            names = [st.session_state.get("model") or secret("GEMINI_MODEL", "gemini-3.5-flash-lite"), "gemini-3.5-flash-lite", "gemini-3.5-flash"]
+            tried, listed, errors = set(), False, []
             while names:
                 name = names.pop(0)
                 if name in tried: continue
@@ -97,14 +97,18 @@ def ai(prompt, as_json=False, search=False):
                     return r.text + ("\n\n**Sources**\n" + "\n".join(links[:6]) if links else "")
                 except Exception as e:
                     if not any(c in str(e) for c in ("404", "429", "500", "503")): raise
-                    last = e
+                    errors.append((name, str(e)))
                     if "404" not in str(e): time.sleep(3)  # busy or rate limited: pause, then try another model
                 if not listed:  # ask Google which models this key can use
                     listed = True
                     found = [m.name.split("/")[-1] for m in client.models.list() if "generateContent" in (m.supported_actions or [])]
-                    found = [n for n in found if n.startswith("gemini") and "flash" in n and not any(w in n for w in ("image", "tts", "live", "audio"))]
+                    found = [n for n in found if n.startswith("gemini") and "flash" in n and not n.startswith(("gemini-1", "gemini-2")) and not any(w in n for w in ("image", "tts", "live", "audio"))]
                     names += sorted(sorted(found, reverse=True), key=lambda n: "lite" not in n)[:5]
-            st.error(f"Gemini is busy or over its free limit. Try again in a few minutes. Details: {last}")
+            real = [x for x in errors if "404" not in x[1]] or errors
+            code = real[0][1]
+            why = "You have hit a free limit (429)." if "429" in code else "Google's models are busy (503)." if "503" in code else "No model accepted the request."
+            if search and "429" in code: why += " Web search may not be included in your free key. Use the official PSC page button."
+            st.error(f"{why} Model {real[0][0]}: {code[:300]}")
     except Exception as e:
         st.error(f"Gemini request failed: {e}")
 
