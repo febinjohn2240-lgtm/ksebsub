@@ -79,11 +79,12 @@ def ai(prompt, as_json=False):
     try:
         from google import genai
         with st.spinner("Gemini is thinking..."):
-            return genai.Client(api_key=secret("GEMINI_API_KEY")).models.generate_content(
+            client = genai.Client(api_key=secret("GEMINI_API_KEY"))  # keep a reference so it stays open
+            return client.models.generate_content(
                 model=secret("GEMINI_MODEL", "gemini-flash-lite-latest"), contents=prompt,
                 config={"response_mime_type": "application/json"} if as_json else None).text
     except Exception as e:
-        st.error(f"Gemini failed (free limit may be used up): {e}")
+        st.error(f"Gemini request failed: {e}")
 
 EXAM = "You are a tutor for the Kerala PSC KSEB Sub Engineer Electrical exam. Be exam oriented and accurate; say when unsure; never claim a question is from a past paper. "
 today_s = str(date.today())
